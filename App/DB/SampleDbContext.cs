@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using App.Domain.Core.Entities;
+using App.Domain.Core.ObjValues;
 
 namespace App.DB {
     public class SampleDbContext : DbContext {
@@ -22,6 +23,10 @@ namespace App.DB {
             dueDate.HasOne(unit => unit.TargetUnit)
                 .WithMany()
                 .OnDelete(DeleteBehavior.ClientNoAction);
+
+            dueDate.Property(unit => unit.Category)
+                .HasColumnName("CategoryCode")
+                .HasConversion(category => category.Code, code => Category.FromCode(code));
 
             dueDate.Property(unit => unit.ReplacedById).IsConcurrencyToken();
 

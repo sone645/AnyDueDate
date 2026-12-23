@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using App.Domain.Core.ObjValues;
 
 namespace App.Domain.Core.Entities {
     public class DueDateUnit {
@@ -8,8 +9,9 @@ namespace App.Domain.Core.Entities {
         public DateTime DueDate { get; set; }
         [Display(Name = "対象者")]
         public TargetUnit TargetUnit { get; set; } = null!;
-        [Display(Name = "カテゴリー番号")]
-        public short CategoryCode { get; set; }
+        /// <summary>DB には CategoryCode 列に番号だけを保存する。</summary>
+        [Display(Name = "カテゴリー")]
+        public Category Category { get; set; } = Category.Unspecified;
         [Display(Name = "サブカテゴリー番号")]
         public short SubCategoryCode { get; set; }
         [Display(Name = "期限変更")]
@@ -38,7 +40,7 @@ namespace App.Domain.Core.Entities {
             var next = new DueDateUnit {
                 DueDate = newDueDate,
                 TargetUnit = TargetUnit,
-                CategoryCode = CategoryCode,
+                Category = Category,
                 SubCategoryCode = SubCategoryCode,
                 OriginId = OriginId ?? Id,
                 CreatedAt = now
