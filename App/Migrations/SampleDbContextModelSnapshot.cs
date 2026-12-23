@@ -17,7 +17,7 @@ namespace App.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "8.0.11")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -30,8 +30,9 @@ namespace App.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<short>("CategoryCode")
-                        .HasColumnType("smallint");
+                    b.Property<short>("Category")
+                        .HasColumnType("smallint")
+                        .HasColumnName("CategoryCode");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
