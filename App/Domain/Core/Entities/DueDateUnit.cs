@@ -11,9 +11,10 @@ namespace App.Domain.Core.Entities {
         public TargetUnit TargetUnit { get; set; } = null!;
         /// <summary>DB には CategoryCode 列に番号だけを保存する。</summary>
         [Display(Name = "カテゴリー")]
-        public Category Category { get; set; } = Category.Unspecified;
+        public Category Category { get; private set; } = Category.Unspecified;
+        /// <summary>カテゴリー内の番号。0 は未指定。名称は各ドメインの派生型から引く。</summary>
         [Display(Name = "サブカテゴリー番号")]
-        public short SubCategoryCode { get; set; }
+        public short SubCategoryCode { get; private set; }
         [Display(Name = "期限変更")]
         public int? ReplacedById { get; set; }
         public DueDateUnit? ReplacedBy { get; set; }
@@ -26,6 +27,20 @@ namespace App.Domain.Core.Entities {
         public DateTime? DiscardedAt { get; set; }
         [Display(Name = "設置日")]
         public DateTime CreatedAt { get; set; }
+
+        /// <summary>カテゴリーを設定する。サブカテゴリーは未指定になる。</summary>
+        public void Classify(Category category) {
+            ArgumentNullException.ThrowIfNull(category);
+            Category = category;
+            SubCategoryCode = 0;
+        }
+
+        /// <summary>サブカテゴリーと、それが属するカテゴリーを設定する。</summary>
+        public void Classify(SubCategory subCategory) {
+            ArgumentNullException.ThrowIfNull(subCategory);
+            Category = subCategory.Category;
+            SubCategoryCode = subCategory.Code;
+        }
 
         /// <summary>
         /// 期限日だけを変更した新しい版を作り、自身から ReplacedBy でリンクする。

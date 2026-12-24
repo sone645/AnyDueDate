@@ -88,6 +88,21 @@ namespace App.Migrations
                     b.ToTable("Members");
                 });
 
+            modelBuilder.Entity("App.Domain.Core.Entities.Subject", b =>
+                {
+                    b.Property<int>("OriginUnitId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("OriginUnitId");
+
+                    b.ToTable((string)null);
+
+                    b.UseTpcMappingStrategy();
+                });
+
             modelBuilder.Entity("App.Domain.Core.Entities.TargetUnit", b =>
                 {
                     b.Property<int>("Id")
@@ -114,6 +129,112 @@ namespace App.Migrations
                     b.ToTable("TargetUnits");
                 });
 
+            modelBuilder.Entity("App.Domain.Retirement.Entities.Procedure", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<short>("ProcedureCode")
+                        .HasColumnType("smallint");
+
+                    b.Property<int>("RetirementSubjectId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RetirementSubjectId");
+
+                    b.ToTable("Procedures", (string)null);
+                });
+
+            modelBuilder.Entity("App.Domain.Retirement.Entities.Specification", b =>
+                {
+                    b.Property<int>("RetirementSubjectId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TargetUnitId")
+                        .HasColumnType("int");
+
+                    b.HasKey("RetirementSubjectId");
+
+                    b.HasIndex("TargetUnitId");
+
+                    b.ToTable("Specifications", (string)null);
+                });
+
+            modelBuilder.Entity("App.Domain.Shared.Entities.Document", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime?>("DiscardedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DocumentCode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Filename")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentCode")
+                        .IsUnique()
+                        .HasFilter("[DiscardedAt] IS NULL");
+
+                    b.ToTable("Documents");
+                });
+
+            modelBuilder.Entity("App.Domain.Shared.Entities.ProcedureDocument", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("DocumentId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ProcedureId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId");
+
+                    b.HasIndex("ProcedureId");
+
+                    b.ToTable("ProcedureDocuments", (string)null);
+                });
+
+            modelBuilder.Entity("App.Domain.Retirement.Entities.RetirementSubject", b =>
+                {
+                    b.HasBaseType("App.Domain.Core.Entities.Subject");
+
+                    b.Property<bool>("IsCompleted")
+                        .HasColumnType("bit");
+
+                    b.ToTable("RetirementSubjects", (string)null);
+                });
+
             modelBuilder.Entity("App.Domain.Core.Entities.DueDateUnit", b =>
                 {
                     b.HasOne("App.Domain.Core.Entities.DueDateUnit", "Origin")
@@ -137,6 +258,68 @@ namespace App.Migrations
                     b.Navigation("ReplacedBy");
 
                     b.Navigation("TargetUnit");
+                });
+
+            modelBuilder.Entity("App.Domain.Core.Entities.Subject", b =>
+                {
+                    b.HasOne("App.Domain.Core.Entities.DueDateUnit", "OriginUnit")
+                        .WithOne()
+                        .HasForeignKey("App.Domain.Core.Entities.Subject", "OriginUnitId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired();
+
+                    b.Navigation("OriginUnit");
+                });
+
+            modelBuilder.Entity("App.Domain.Retirement.Entities.Procedure", b =>
+                {
+                    b.HasOne("App.Domain.Retirement.Entities.RetirementSubject", null)
+                        .WithMany("Procedures")
+                        .HasForeignKey("RetirementSubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("App.Domain.Retirement.Entities.Specification", b =>
+                {
+                    b.HasOne("App.Domain.Retirement.Entities.RetirementSubject", null)
+                        .WithOne("Specification")
+                        .HasForeignKey("App.Domain.Retirement.Entities.Specification", "RetirementSubjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("App.Domain.Core.Entities.TargetUnit", null)
+                        .WithMany()
+                        .HasForeignKey("TargetUnitId")
+                        .OnDelete(DeleteBehavior.ClientNoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("App.Domain.Shared.Entities.ProcedureDocument", b =>
+                {
+                    b.HasOne("App.Domain.Shared.Entities.Document", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("App.Domain.Retirement.Entities.Procedure", null)
+                        .WithMany("Documents")
+                        .HasForeignKey("ProcedureId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("App.Domain.Retirement.Entities.Procedure", b =>
+                {
+                    b.Navigation("Documents");
+                });
+
+            modelBuilder.Entity("App.Domain.Retirement.Entities.RetirementSubject", b =>
+                {
+                    b.Navigation("Procedures");
+
+                    b.Navigation("Specification");
                 });
 #pragma warning restore 612, 618
         }

@@ -46,6 +46,17 @@ AnyDueDate は、人事・総務系の作業タスクを、期限に注目して
 
 `Category.Unspecified`（番号 0・未指定）は、具体的な業務カテゴリーではなく、カテゴリー別処理のテンプレート（基底）用として用意する。現状、具体的な応用データ型に `Unspecified` を割り当てることは禁止していない。
 
+### サブカテゴリーの定義（`SubCategory`）
+
+`SubCategory` も、`Category` と同じくコード上の静的インスタンスとして定義し、テーブルは作らない。ただし、責務の分担（§5）に合わせて次のように分ける。
+
+- `Domain.Core` には抽象型 `SubCategory` だけを置く。
+- インスタンスは、各ドメインの派生型に定義する（`RetirementSubCategory.Standard` など）。派生型は private コンストラクターを持ち、外部からの生成を防ぐ。
+
+番号はカテゴリーごとに採番し、0 は未指定を表す（インスタンスは作らない）。`DueDateUnit` は番号（`SubCategoryCode`）だけを持つ。番号からの取得は、各ドメインの `FromCode`（番号 0 は null、未定義の番号は例外）で行う。`Domain.Core` は番号からの検索を行わない。複数カテゴリーにまたがる検索が必要になった場合は、アプリケーション層で組み立てる。
+
+`DueDateUnit` のカテゴリーとサブカテゴリーは `Classify` でのみ設定する。サブカテゴリーを指定するとカテゴリーも同時に決まるため、不整合な組み合わせは作れない。
+
 ### 応用データ（`Subject`）
 
 タスク種別ごとの固有情報と、状況の判定方法を持つ。`Subject` は応用データの抽象基底型であり、各タスク種別はこれを継承する。派生型は種別ごとに独立したテーブルに保存する（EF Core の TPC）。
@@ -56,6 +67,7 @@ AnyDueDate は、人事・総務系の作業タスクを、期限に注目して
 
 ### 命名上の注意
 
+- サブカテゴリーの識別子は `SubCategory`（C は大文字）と表記する。
 - `Subject` は「応用データ」を指し、対象者ではない。対象者は `TargetUnit` で表す。
 - タスクを表す型名に `Task` を使うと、.NET の `System.Threading.Tasks.Task` と衝突するため避ける。
 
@@ -80,6 +92,8 @@ AnyDueDate は、人事・総務系の作業タスクを、期限に注目して
 
 直前の版への参照（ナビゲーションプロパティ）は持たない。前の版は、`ReplacedById` が自身の Id と一致する版を検索して取得する。これにより、履歴は前後の両方向からたどれる。
 
+有効な基本データとは、最新版（`ReplacedById` が null）で、かつ破棄されていない（`DiscardedAt` が null）ものをいう。
+
 期限の変更回数に、業務上の固定上限は設けない。
 
 状況が期限に依存する場合、期限変更後の状況を再計算するかどうかは、各タスク種別のルールに従う。具体的な扱いは、該当するタスクを設計する際に定める。
@@ -90,6 +104,10 @@ AnyDueDate は、人事・総務系の作業タスクを、期限に注目して
 
 タスク種別間で共通するドメイン概念や、共通の基底型・抽象を扱う。
 
+### `Domain.Shared`
+
+タスク種別間で共用するクラスを扱う。
+
 ### `Domain.XXX`
 
 個々のタスク種別に固有の情報、状況の判定方法、および業務ルールを扱う。
@@ -98,9 +116,36 @@ AnyDueDate は、人事・総務系の作業タスクを、期限に注目して
 
 タスクの一覧を画面に表示すること自体は、ドメインの責務とはしない。ドメインは一覧表示に必要なタスク情報を提供し、複数のタスクの取得・集約や画面への表示は、アプリケーション層やプレゼンテーション層などが担当する。
 
-## 6. 今後決定する事項
+## 6. 退職手続き（`Domain.Retirement`）
+
+### 分類
+
+- カテゴリー：`Category.Retirement`（1・退職手続き）
+- サブカテゴリー：`RetirementSubCategory.Standard`（1・標準手続き）
+
+### 構成
+
+応用データ `RetirementSubject` を集約ルートとし、退職手続きに固有の情報はすべてこれを起点に持つ。基本データ（`DueDateUnit`）は退職手続き固有の情報を持たない（§2）。
+
+```text
+DueDateUnit（原初） 1 ── 0..1 RetirementSubject
+RetirementSubject   1 ── *    Procedure
+Procedure           1 ── *    ProcedureDocument
+ProcedureDocument   * ── 1    Document（DocumentId で参照）
+RetirementSubject   1 ── 0..1 Specification
+```
+
+- `Procedure`（手続き）：退職に伴う個々の手続き。種類は `ProcedureCode` で表す。`ProcedureCode` は `Category` と同じく静的インスタンスとして定義し（社内手続き・DC・雇用保険・健康保険・給与）、DB には番号だけを保存する。手続きの名前は `ProcedureCode` が持ち、`Procedure` には持たせない。
+- `ProcedureDocument`（手続き書類）：手続きで扱う書類と、その進捗（`Status`）を表す。`Domain.Shared` の抽象基底型 `TrackedDocument` を継承する（他のカテゴリーでも同等の機能が必要になる見込みのため、共通部分を基底型に置き、派生型は各カテゴリーの集約に置く）。基底型だけのテーブルは作らず、派生型ごとのテーブル（`ProcedureDocuments`）に保存する。`Status` の表現は未決定（§7）。
+- `Document`（書類・`Domain.Shared`）：書類のマスタで、`RetirementSubject` の集約には含めない。同じ `DocumentCode` のまま名称やファイル名が変わる場合（版の変更など）は、既存の行を書き換えずに新しい版を追加し、古い版は `DiscardedAt` で破棄する。未破棄の版は `DocumentCode` ごとに1件だけとする（DB のフィルター付き一意制約）。過去の手続きが当時の版を参照し続けられるよう、`ProcedureDocument` は `DocumentCode` ではなく版の `DocumentId` で参照する。版は削除しない。
+- `Specification`（対象者詳細）：対象者の詳細情報。`RetirementSubject` と主キーを共有する（1対0..1）。退職手続き1件につき1つ必要だが、基本データの作成時に存在する必要はなく、後から登録できる。他のカテゴリーから参考データとして使えるよう、対象者は `TargetUnitId` で保持する。
+
+## 7. 今後決定する事項
 
 実装や要件に応じて、以下を決定する。
 
 - 変更履歴に変更者・変更日時・変更理由を記録するか
 - カテゴリーおよびサブカテゴリーの具体的な分類内容
+- `TrackedDocument.Status`（`ProcedureDocument` など派生型を含む）の表現（値の種類、enum とするか状況クラスとするか）
+- `Specification` が未登録の状態を、退職手続きの状況（§3）にどう反映するか
+- `ProcedureCode` の並び（表示順）

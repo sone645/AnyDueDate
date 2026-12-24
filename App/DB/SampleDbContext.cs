@@ -1,6 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using App.Domain.Core.Entities;
 using App.Domain.Core.ObjValues;
+using App.Domain.Retirement.Entities;
+using App.Domain.Retirement.ObjValues;
+using App.Domain.Shared.Entities;
 
 namespace App.DB {
     public class SampleDbContext : DbContext {
@@ -10,6 +13,7 @@ namespace App.DB {
         public DbSet<Member> Members { get; set; } = null!;
         public DbSet<DueDateUnit> DueDateUnits { get; set; } = null!;
         public DbSet<TargetUnit> TargetUnits { get; set; } = null!;
+        public DbSet<Document> Documents { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder modelBuilder) {
             base.OnModelCreating(modelBuilder);
@@ -37,6 +41,55 @@ namespace App.DB {
             dueDate.HasIndex(unit => new { unit.OriginId, unit.ReplacedById, unit.DiscardedAt });
 
             ConfigureSubjects(modelBuilder);
+            ConfigureRetirement(modelBuilder);
+            ConfigureDocuments(modelBuilder);
+        }
+
+        private static void ConfigureRetirement(ModelBuilder modelBuilder) {
+            var subject = modelBuilder.Entity<RetirementSubject>();
+            subject.HasMany(s => s.Procedures)
+                .WithOne()
+                .HasForeignKey("RetirementSubjectId")
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+            subject.HasOne(s => s.Specification)
+                .WithOne()
+                .HasForeignKey<Specification>(spec => spec.RetirementSubjectId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            var procedure = modelBuilder.Entity<Procedure>();
+            procedure.ToTable("Procedures");
+            procedure.Property(p => p.ProcedureCode)
+                .HasConversion(code => code.Code, code => ProcedureCode.FromCode(code));
+            procedure.HasMany(p => p.Documents)
+                .WithOne()
+                .HasForeignKey("ProcedureId")
+                .IsRequired()
+                .OnDelete(DeleteBehavior.Cascade);
+
+            var specification = modelBuilder.Entity<Specification>();
+            specification.ToTable("Specifications");
+            specification.Property(spec => spec.RetirementSubjectId).ValueGeneratedNever();
+            specification.HasOne<TargetUnit>()
+                .WithMany()
+                .HasForeignKey(spec => spec.TargetUnitId)
+                .OnDelete(DeleteBehavior.ClientNoAction);
+        }
+
+        private static void ConfigureDocuments(ModelBuilder modelBuilder) {
+            var document = modelBuilder.Entity<Document>();
+            document.Property(d => d.DocumentCode).HasMaxLength(20);
+            document.HasIndex(d => d.DocumentCode)
+                .IsUnique()
+                .HasFilter("[DiscardedAt] IS NULL");
+
+            // 過去の版を参照し続けるため、書類は削除させない
+            var procedureDocument = modelBuilder.Entity<ProcedureDocument>();
+            procedureDocument.ToTable("ProcedureDocuments");
+            procedureDocument.HasOne<Document>()
+                .WithMany()
+                .HasForeignKey(pd => pd.DocumentId)
+                .OnDelete(DeleteBehavior.Restrict);
         }
 
         /// <summary>
